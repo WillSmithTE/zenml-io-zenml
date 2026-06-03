@@ -39,7 +39,7 @@ Component-level `environment` and `secrets` (set via `zenml sandbox register --e
 | `attach(session_id)` | ❌ | Sessions are bound to the parent process; not re-attachable. |
 | `upload_file` / `download_file` | ❌ | Files live in the session workdir already; use plain Python file I/O. |
 | Streaming output | ✅ | `subprocess.PIPE` line-buffered. |
-| Sandbox log forwarding | ✅ | Each `exec` emits a `$ <command>` marker plus stdout/stderr lines + a `✓ exit <code>` trailer into the step's `sandbox:<id>` log source. |
+| Sandbox log forwarding | ✅ | Each `exec` emits a `$ <command>` marker plus stdout/stderr lines + an `OK`/`FAIL exit code <code>` trailer into the step's `sandbox:<id>` log source. |
 | `destroy()` | ✅ | Delegates to `close()`; removes the session workdir. |
 
 ## When to use it

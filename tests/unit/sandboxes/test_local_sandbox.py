@@ -79,9 +79,9 @@ class TestCreateSession:
             session = _make_local_sandbox().create_session()
             try:
                 assert any(
-                    "NO isolation" in record.message
+                    "does not provide any isolation" in record.message
                     for record in caplog.records
-                ), f"Expected NO isolation warning, got: {caplog.records}"
+                ), f"Expected no-isolation warning, got: {caplog.records}"
             finally:
                 session.close()
 
@@ -249,7 +249,7 @@ class TestOptionalMethods:
         session = _make_local_sandbox().create_session()
         try:
             with pytest.raises(NotImplementedError):
-                session.snapshot()
+                session.create_snapshot()
         finally:
             session.close()
 
