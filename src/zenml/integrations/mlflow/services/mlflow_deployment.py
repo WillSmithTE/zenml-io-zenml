@@ -241,6 +241,10 @@ class MLFlowDeploymentService(LocalDaemonService, BaseDeploymentService):
             # to run the deploy the model on the local running environment
             if int(mlflow_version[0]) >= 2:
                 backend_kwargs["env_manager"] = "local"
+            # Mlflow 3.13 removed the `enable_mlserver` argument from
+            # `PyFuncBackend.serve`.
+            if (int(mlflow_version[0]), int(mlflow_version[1])) < (3, 13):
+                serve_kwargs["enable_mlserver"] = self.config.mlserver
             backend = PyFuncBackend(  # type: ignore[no-untyped-call, unused-ignore]
                 config={},
                 no_conda=True,
@@ -260,7 +264,6 @@ class MLFlowDeploymentService(LocalDaemonService, BaseDeploymentService):
                 model_uri=self.config.model_uri,
                 port=self.endpoint.status.port,
                 host="localhost",
-                enable_mlserver=self.config.mlserver,
                 **serve_kwargs,
             )
         except KeyboardInterrupt:
