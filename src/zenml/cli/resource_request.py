@@ -55,10 +55,11 @@ def list_resource_requests(
         output_format: Format for output (table/json/yaml/csv/tsv).
         **kwargs: Keyword arguments used to build the filter model.
     """
+    hydrate = kwargs.pop("hydrate", False)
     filter_model = ResourceRequestFilter(**kwargs)
     with console.status("Listing resource requests...\n"):
         page = Client().zen_store.list_resource_requests(
-            filter_model=filter_model, hydrate=False
+            filter_model=filter_model, hydrate=hydrate
         )
 
     cli_utils.print_page(

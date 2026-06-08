@@ -205,8 +205,9 @@ def list_resource_pools(
         output_format: Format for output (table/json/yaml/csv/tsv).
         **kwargs: Keyword arguments to filter resource pools by.
     """
+    kwargs.setdefault("hydrate", True)
     with console.status("Listing resource pools...\n"):
-        pools = Client().list_resource_pools(**kwargs, hydrate=True)
+        pools = Client().list_resource_pools(**kwargs)
 
     cli_utils.print_page(
         pools,

@@ -58,8 +58,9 @@ def list_projects(
     """
     check_zenml_pro_project_availability()
     client = Client()
+    kwargs.setdefault("hydrate", True)
     with console.status("Listing projects...\n"):
-        projects = client.list_projects(**kwargs, hydrate=True)
+        projects = client.list_projects(**kwargs)
 
     show_active = not is_sorted_or_filtered(ctx)
     if show_active and projects.items:

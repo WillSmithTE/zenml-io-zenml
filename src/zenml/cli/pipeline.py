@@ -1478,9 +1478,10 @@ def list_pipeline_builds(
         **kwargs: Keyword arguments to filter pipeline builds.
     """
     client = Client()
+    kwargs.setdefault("hydrate", True)
     try:
         with console.status("Listing pipeline builds...\n"):
-            pipeline_builds = client.list_builds(hydrate=True, **kwargs)
+            pipeline_builds = client.list_builds(**kwargs)
     except KeyError as err:
         cli_utils.exception(err)
         return
