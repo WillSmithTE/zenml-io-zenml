@@ -23,7 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
-from functools import partial
+from functools import partial, wraps
 from typing import (
     IO,
     TYPE_CHECKING,
@@ -2929,6 +2929,85 @@ def _get_response_columns_for_filter(
     return sorted(columns)
 
 
+def _get_hydrated_only_columns_for_filter(
+    filter_model: Type[BaseFilter],
+) -> Set[str]:
+    """Get column names that are only available when the response is hydrated.
+
+    Fields stored in the response model's ``metadata`` and ``resources`` are
+    only populated when the list call is made with ``hydrate=True``. Requesting
+    one of these columns without hydration results in the data being missing and
+    a misleading "Unknown column(s)" warning.
+
+    Args:
+        filter_model: The filter model class.
+
+    Returns:
+        Set of column names that require hydration to be displayed.
+    """
+    from typing import get_args as typing_get_args
+    from typing import get_origin as typing_get_origin
+
+    import zenml.models as models_module
+
+    filter_name = filter_model.__name__
+    if not filter_name.endswith("Filter"):
+        return set()
+
+    response_name = filter_name.replace("Filter", "Response")
+    response_class = getattr(models_module, response_name, None)
+    if response_class is None:
+        return set()
+
+    columns: Set[str] = set()
+    for attr_name in ["metadata", "resources"]:
+        field_info = response_class.model_fields.get(attr_name)
+        if field_info is None:
+            continue
+        annotation = field_info.annotation
+        origin = typing_get_origin(annotation)
+        if origin is not None:
+            args = typing_get_args(annotation)
+            for arg in args:
+                if arg is not type(None) and hasattr(arg, "model_fields"):
+                    for field_name in arg.model_fields:
+                        columns.add(field_name.lower().replace(" ", "_"))
+                    break
+        elif hasattr(annotation, "model_fields"):
+            for field_name in annotation.model_fields:
+                columns.add(field_name.lower().replace(" ", "_"))
+
+    return columns
+
+
+def _requires_hydration(filter_model: Type[BaseFilter], columns: str) -> bool:
+    """Check whether the requested columns require a hydrated list call.
+
+    Args:
+        filter_model: The filter model class.
+        columns: Comma-separated list of requested column names.
+
+    Returns:
+        True if any requested column is only available on a hydrated response.
+    """
+    if not columns or not columns.strip():
+        return False
+
+    hydrated_only = _get_hydrated_only_columns_for_filter(filter_model)
+    if not hydrated_only:
+        return False
+
+    if columns.strip().lower() == "all":
+        return True
+
+    requested = {
+        col.strip().lower().replace(" ", "_")
+        for col in columns.split(",")
+        if col.strip()
+    }
+    return bool(requested & hydrated_only)
+
+
 def list_options(
     filter_model: Type[BaseFilter],
     default_columns: Optional[List[str]] = None,
@@ -3037,7 +3116,21 @@ def list_options(
                 f"{joined_data_type_descriptors}"
             )
 
-        return wrapper(func)
+        @wraps(func)
+        def hydrate_wrapper(*args: Any, **kwargs: Any) -> Any:
+            # Columns stored in the response metadata/resources are only
+            # populated when the list call is hydrated. Detect such columns and
+            # request hydration so the user sees the data instead of an
+            # "Unknown column(s)" warning. setdefault avoids clobbering commands
+            # that already opt into hydration explicitly.
+            requested_columns = kwargs.get("columns")
+            if isinstance(requested_columns, str) and _requires_hydration(
+                filter_model, requested_columns
+            ):
+                kwargs.setdefault("hydrate", True)
+            return func(*args, **kwargs)
+
+        return wrapper(cast(F, hydrate_wrapper))
 
     return inner_decorator
 
